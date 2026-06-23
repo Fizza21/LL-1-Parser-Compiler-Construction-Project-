@@ -1,0 +1,3 @@
+# Simple Boolean Grammar
+# Tokens: true, false, and, or, not, (, )
+B -> B and B | B or B | not B | ( B ) | true | false

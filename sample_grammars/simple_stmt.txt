@@ -1,0 +1,4 @@
+# Simple Statement Grammar
+# Tokens: id, =, num, ;, if, (, ), then, else
+S -> id = E ; | if ( E ) then S | if ( E ) then S else S
+E -> id | num

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LL(1) Parser – Compiler Construction</title>
+  <meta name="description" content="Interactive LL(1) Parser with FIRST/FOLLOW sets, parse table construction, step-by-step string parsing, and parse tree visualization." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css?v=2" />
+</head>
+<body>
+
+<!-- ═══════════════════════════ HEADER ═══════════════════════════ -->
+<header class="app-header">
+  <div class="header-inner">
+    <div class="header-brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="40" height="40" rx="10" fill="url(#grad1)"/>
+          <path d="M10 20 L20 10 L30 20 L20 30 Z" stroke="white" stroke-width="2.5" fill="none"/>
+          <circle cx="20" cy="20" r="3" fill="white"/>
+          <defs>
+            <linearGradient id="grad1" x1="0" y1="0" x2="40" y2="40">
+              <stop offset="0%" stop-color="#6C63FF"/>
+              <stop offset="100%" stop-color="#3ECFCF"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">LL(1) Parser</h1>
+        <p class="brand-sub">Compiler Construction · CS3510</p>
+      </div>
+    </div>
+    <div class="header-badges">
+      <span class="badge badge-purple">Top-Down</span>
+      <span class="badge badge-teal">Predictive</span>
+      <span class="badge badge-amber">Interactive</span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════ MAIN LAYOUT ═══════════════════════════ -->
+<main class="app-main">
+
+  <!-- LEFT COLUMN -->
+  <aside class="sidebar">
+
+    <!-- Grammar Input Card -->
+    <div class="card" id="grammar-card">
+      <div class="card-header">
+        <span class="card-icon">📝</span>
+        <h2 class="card-title">Grammar Input</h2>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label">Load Sample</label>
+        <select id="sample-select" class="form-select">
+          <option value="">— Choose a sample —</option>
+          {% for s in samples %}
+          <option value="{{ s.content | e }}">{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label">Upload Grammar File (.txt)</label>
+        <label class="file-upload-btn" for="file-input" id="file-upload-label">
+          <span id="file-upload-text">📂 Choose File</span>
+          <input type="file" id="file-input" accept=".txt" hidden />
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label">
+          CFG Rules
+          <span class="hint">Format: A -&gt; B C | D | ε</span>
+        </label>
+        <textarea id="grammar-input" class="code-textarea" rows="10"
+          placeholder="E -> T E'&#10;E' -> + T E' | ε&#10;T -> F T'&#10;T' -> * F T' | ε&#10;F -> ( E ) | id"></textarea>
+      </div>
+
+      <button id="analyze-btn" class="btn btn-primary">
+        <span class="btn-icon">⚡</span> Analyze Grammar
+      </button>
+
+      <div id="grammar-status" class="status-box hidden"></div>
+    </div>
+
+    <!-- String Parsing Card -->
+    <div class="card" id="parse-card">
+      <div class="card-header">
+        <span class="card-icon">🔍</span>
+        <h2 class="card-title">Parse Input String</h2>
+      </div>
+      <div class="form-row">
+        <label class="form-label">
+          Input Tokens
+          <span class="hint">Space-separated, e.g. id + id * id</span>
+        </label>
+        <input type="text" id="string-input" class="form-input" placeholder="id + id * id" />
+      </div>
+      <button id="parse-btn" class="btn btn-teal" disabled>
+        <span class="btn-icon">▶</span> Parse String
+      </button>
+      <div id="parse-status" class="status-box hidden"></div>
+    </div>
+
+  </aside>
+
+  <!-- RIGHT COLUMN -->
+  <div class="content-area">
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="sets">FIRST / FOLLOW</button>
+      <button class="tab-btn" data-tab="table">Parse Table</button>
+      <button class="tab-btn" data-tab="trace">Step Trace</button>
+      <button class="tab-btn" data-tab="tree">Parse Tree</button>
+    </div>
+
+    <!-- FIRST/FOLLOW Panel -->
+    <div class="tab-panel active" id="tab-sets">
+      <div class="empty-state" id="sets-empty">
+        <div class="empty-icon">∅</div>
+        <p>Analyze a grammar to see FIRST and FOLLOW sets.</p>
+      </div>
+      <div id="sets-content" class="hidden">
+        <div class="sets-grid">
+          <div class="sets-col">
+            <h3 class="sets-heading">FIRST Sets</h3>
+            <table class="data-table" id="first-table">
+              <thead><tr><th>Non-Terminal</th><th>FIRST</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="sets-col">
+            <h3 class="sets-heading">FOLLOW Sets</h3>
+            <table class="data-table" id="follow-table">
+              <thead><tr><th>Non-Terminal</th><th>FOLLOW</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="productions-display" class="productions-display"></div>
+      </div>
+    </div>
+
+    <!-- Parse Table Panel -->
+    <div class="tab-panel" id="tab-table">
+      <div class="empty-state" id="table-empty">
+        <div class="empty-icon">⊞</div>
+        <p>Analyze a grammar to build the LL(1) parse table.</p>
+      </div>
+      <div id="table-content" class="hidden">
+        <div id="table-warnings" class="warnings-box hidden"></div>
+        <div id="ll1-badge-row" class="badge-row"></div>
+        <div class="table-scroll">
+          <table class="parse-table" id="parse-table-el"></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step Trace Panel -->
+    <div class="tab-panel" id="tab-trace">
+      <div class="empty-state" id="trace-empty">
+        <div class="empty-icon">↯</div>
+        <p>Parse an input string to see the step-by-step trace.</p>
+      </div>
+      <div id="trace-content" class="hidden">
+        <div id="trace-result-banner" class="result-banner"></div>
+        <div class="stepper-controls">
+          <button class="stepper-btn" id="step-first" title="First Step">⏮</button>
+          <button class="stepper-btn" id="step-prev" title="Previous">◀</button>
+          <span id="step-counter" class="step-counter">Step 1 / 1</span>
+          <button class="stepper-btn" id="step-next" title="Next">▶</button>
+          <button class="stepper-btn" id="step-last" title="Last Step">⏭</button>
+          <button class="stepper-btn" id="step-auto" title="Auto-play">▶▶</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table trace-table" id="trace-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Stack (top→)</th>
+                <th>Remaining Input</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Parse Tree Panel -->
+    <div class="tab-panel" id="tab-tree">
+      <div class="empty-state" id="tree-empty">
+        <div class="empty-icon">🌳</div>
+        <p>Parse an accepted string to see its parse tree.</p>
+      </div>
+      <div id="tree-content" class="hidden">
+        <div class="tree-controls">
+          <button class="btn btn-sm" id="zoom-in-btn">＋ Zoom In</button>
+          <button class="btn btn-sm" id="zoom-out-btn">－ Zoom Out</button>
+          <button class="btn btn-sm" id="zoom-reset-btn">⊙ Reset</button>
+        </div>
+        <div id="tree-svg-container"></div>
+      </div>
+    </div>
+
+  </div><!-- end content-area -->
+</main>
+
+<!-- ═══════════════════════════ LOADER OVERLAY ═══════════════════════════ -->
+<div id="loader" class="loader-overlay hidden">
+  <div class="loader-spinner"></div>
+</div>
+
+<!-- D3.js v7 -->
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="/static/js/tree.js?v=2"></script>
+<script src="/static/js/main.js?v=2"></script>
+</body>
+</html>

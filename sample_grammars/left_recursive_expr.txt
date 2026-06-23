@@ -1,0 +1,6 @@
+# Left-Recursive Expression Grammar
+# This is NOT LL(1) initially. The parser will automatically
+# eliminate the immediate left recursion before constructing the table.
+E -> E + T | T
+T -> T * F | F
+F -> ( E ) | id
